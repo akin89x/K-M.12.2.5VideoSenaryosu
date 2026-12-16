@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bağ Enerjisi ve Uzunluğu Simülasyonu</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #050608;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #ffffff;
+            user-select: none;
+        }
+
+        /* Başlat Ekranı Overlay */
+        #start-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(5, 6, 8, 0.95);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .start-btn {
+            padding: 16px 36px;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #00d4ff, #0055ff);
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(0, 212, 255, 0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 35px rgba(0, 212, 255, 0.8);
+        }
+
+        #arena-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* HUD Katmanı */
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-header-bar {
+            position: absolute;
+            top: 25px;
+            left: 0;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        .title-container {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            opacity: 0;
+            transform: translateY(-40px);
+        }
+
+        .level-title {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 4px;
+            text-shadow: 0 0 16px rgba(255, 255, 255, 0.3);
+            white-space: nowrap;
+            transition: color 0.4s ease;
+            text-align: center;
+        }
+
+        @keyframes pulseGlowPink {
+            0%, 100% {
+                text-shadow: 0 0 14px rgba(255, 0, 128, 0.7), 0 0 28px rgba(255, 0, 128, 0.95);
+                opacity: 1;
+            }
+            50% {
+                text-shadow: 0 0 4px rgba(255, 0, 128, 0.3), 0 0 10px rgba(255, 0, 128, 0.5);
+                opacity: 0.7;
+            }
+        }
+
+        .level-pulse-pink {
+            animation: pulseGlowPink 1.2s infinite ease-in-out;
+            color: #ff3399;
+        }
+
+        @keyframes pulseGlowRed {
+            0%, 100% {
+                text-shadow: 0 0 18px rgba(255, 0, 60, 0.95), 0 0 35px rgba(255, 0, 60, 1);
+                color: #ff2a55;
+            }
+            50% {
+                text-shadow: 0 0 6px rgba(255, 0, 60, 0.4), 0 0 15px rgba(255, 0, 60, 0.6);
+                color: #ff6688;
+            }
+        }
+
+        .level-pulse-red {
+            animation: pulseGlowRed 0.8s infinite ease-in-out;
+            color: #ff2a55;
+        }
+
+        .title-alarm-beacon {
+            position: relative;
+            width: 28px;
+            height: 28px;
+            min-width: 28px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ff0044 20%, #990022 75%);
+            border: 2px solid #ff4d6d;
+            box-shadow: 0 0 20px #ff0044, inset 0 0 8px #ffffff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .title-alarm-beacon.active {
+            display: flex;
+            animation: alarmFlasher 0.7s infinite alternate ease-in-out;
+        }
+
+        .alarm-rotor {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, rgba(255, 0, 60, 0.9) 0deg, transparent 90deg, rgba(255, 0, 60, 0.9) 180deg, transparent 270deg);
+            animation: alarmRotate 0.65s infinite linear;
+            pointer-events: none;
+            filter: blur(2px);
+        }
+
+        @keyframes alarmRotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes alarmFlasher {
+            0% {
+                box-shadow: 0 0 10px #ff0044, 0 0 25px rgba(255, 0, 60, 0.5);
+                filter: brightness(1.0);
+            }
+            100% {
+                box-shadow: 0 0 25px #ff0044, 0 0 45px rgba(255, 0, 60, 0.95);
+                filter: brightness(1.45);
+            }
+        }
+
+        .hud-banner-bar {
+            position: absolute;
+            top: 78px;
+            left: 0;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .pi-rule-banner {
+            background: linear-gradient(135deg, rgba(255, 20, 147, 0.15), rgba(12, 14, 20, 0.94));
+            border: 1px solid rgba(255, 20, 147, 0.65);
+            box-shadow: 0 0 25px rgba(255, 20, 147, 0.35), inset 0 0 15px rgba(255, 20, 147, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 9px 24px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            opacity: 0;
+            transform: translateY(-15px) scale(0.92);
+        }
+
+        .pi-rule-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ff1493;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 900;
+            box-shadow: 0 0 10px #ff1493;
+        }
+
+        .pi-rule-text {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            color: #ffffff;
+            text-shadow: 0 0 10px rgba(255, 20, 147, 0.8);
+            white-space: nowrap;
+        }
+
+        .pi-rule-text span.highlight {
+            color: #ff3399;
+            font-weight: 800;
+        }
+
+        .hud-gauge-card {
+            position: absolute;
+            top: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+
+        .gauge-card-left { left: 25px; }
+        .gauge-card-right { right: 25px; }
+
+        .gauge-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #8a99ad;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+
+        .gauge-wrapper {
+            position: relative;
+            width: 68px;
+            height: 68px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-bg-circle {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.1);
+            stroke-width: 6;
+        }
+
+        .gauge-progress-circle {
+            fill: none;
+            stroke-width: 6;
+            stroke-linecap: round;
+            stroke-dasharray: 251.3;
+            stroke-dashoffset: 251.3;
+            transition: stroke-dashoffset 0.05s linear;
+        }
+
+        .energy-circle {
+            stroke: #00ff44;
+            transition: stroke 0.4s ease;
+        }
+
+        .distance-circle { stroke: #00ccff; }
+
+        .gauge-center-val {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #00ccff;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: opacity 0.4s ease, transform 0.4s ease, color 0.4s ease;
+        }
+
+        .gauge-center-val.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .hud-footer-bar {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .hud-info-panel {
+            background: rgba(10, 13, 18, 0.9);
+            border: 1px solid rgba(0, 255, 68, 0.4);
+            border-radius: 6px;
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+            opacity: 0;
+            transform: translateY(40px);
+            pointer-events: auto;
+            transition: border-color 0.4s ease;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .info-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #8a99ad;
+        }
+
+        .info-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.4s ease;
+        }
+
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-text {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: opacity 0.4s ease, transform 0.4s ease, color 0.4s ease;
+        }
+
+        .status-text.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .status-len {
+            color: #00ff44;
+            text-shadow: 0 0 8px rgba(0, 255, 68, 0.8);
+        }
+
+        .status-strength {
+            color: #ffaa00;
+            text-shadow: 0 0 8px rgba(255, 170, 0, 0.8);
+        }
+
+        .length-bars-container {
+            display: flex;
+            gap: 3px;
+            align-items: center;
+        }
+
+        .len-bar {
+            width: 3px;
+            height: 12px;
+            border-radius: 1px;
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .len-bar.active-green {
+            background: #00ff44;
+            box-shadow: 0 0 6px #00ff44;
+        }
+
+        .len-bar.active-orange {
+            background: #ffaa00;
+            box-shadow: 0 0 6px #ffaa00;
+        }
+
+        .len-bar.active-red {
+            background: #ff0044;
+            box-shadow: 0 0 6px #ff0044;
+        }
+
+        .len-bar.inactive {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* 4. SAHNE */
+        .stage4-split-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 15;
+        }
+
+        .stage4-column {
+            flex: 1;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 35px;
+        }
+
+        .stage4-divider-1 {
+            position: absolute;
+            left: 33.333%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(0, 204, 255, 0.45) 15%, rgba(0, 204, 255, 0.45) 85%, transparent);
+            box-shadow: 0 0 12px rgba(0, 204, 255, 0.35);
+        }
+
+        .stage4-divider-2 {
+            position: absolute;
+            left: 66.666%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(0, 204, 255, 0.45) 15%, rgba(0, 204, 255, 0.45) 85%, transparent);
+            box-shadow: 0 0 12px rgba(0, 204, 255, 0.35);
+        }
+
+        .col-title {
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-shadow: 0 0 12px rgba(0, 255, 68, 0.8);
+            color: #00ff44;
+            opacity: 0;
+            transform: translateY(-20px);
+            background: rgba(8, 12, 16, 0.75);
+            padding: 8px 18px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 255, 68, 0.4);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .col-title-double {
+            color: #ff3399;
+            border-color: rgba(255, 51, 153, 0.5);
+            text-shadow: 0 0 14px rgba(255, 51, 153, 0.85);
+        }
+
+        .col-title-triple {
+            color: #ff0044;
+            border-color: rgba(255, 0, 68, 0.5);
+            text-shadow: 0 0 16px rgba(255, 0, 68, 0.95);
+        }
+
+        /* 5. SAHNE: SKOR TABLOSU */
+        .stage5-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .stage5-main-title {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 6px;
+            color: #00d4ff;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.8), 0 0 40px rgba(0, 212, 255, 0.4);
+            margin-bottom: 28px;
+            opacity: 0;
+            transform: translateY(-30px);
+        }
+
+        .scoreboard-panel {
+            background: linear-gradient(135deg, rgba(12, 18, 28, 0.94), rgba(6, 9, 14, 0.98));
+            border: 2px solid rgba(0, 212, 255, 0.6);
+            border-radius: 16px;
+            padding: 24px 34px;
+            box-shadow: 0 0 45px rgba(0, 212, 255, 0.3), inset 0 0 25px rgba(0, 212, 255, 0.12);
+            backdrop-filter: blur(16px);
+            opacity: 0;
+            transform: scale(0.9) translateY(20px);
+            min-width: 820px;
+        }
+
+        .score-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 10px;
+            text-align: center;
+        }
+
+        .score-table th {
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: #00d4ff;
+            padding: 12px 18px;
+            border-bottom: 2px solid rgba(0, 212, 255, 0.35);
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.6);
+        }
+
+        .score-table td {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.03);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: #e0e8f5;
+        }
+
+        .score-table tr td:first-child {
+            border-top-left-radius: 8px;
+            border-bottom-left-radius: 8px;
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .score-table tr td:last-child {
+            border-top-right-radius: 8px;
+            border-bottom-right-radius: 8px;
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .score-row {
+            opacity: 0;
+            transform: translateX(-30px);
+        }
+
+        .row-single td:first-child {
+            color: #00ff44;
+            font-weight: 900;
+            text-shadow: 0 0 10px rgba(0, 255, 68, 0.8);
+        }
+
+        .row-double td:first-child {
+            color: #ff3399;
+            font-weight: 900;
+            text-shadow: 0 0 10px rgba(255, 51, 153, 0.8);
+        }
+
+        .row-triple td:first-child {
+            color: #ff0044;
+            font-weight: 900;
+            text-shadow: 0 0 12px rgba(255, 0, 68, 0.9);
+        }
+
+        .tag-length-long { color: #00ff88; }
+        .tag-length-mid { color: #ffaa00; }
+        .tag-length-short { color: #00d4ff; font-weight: 800; }
+
+        .tag-energy-low { color: #8a99ad; }
+        .tag-energy-mid { color: #ffcc00; }
+        .tag-energy-high { color: #ff0044; font-weight: 900; text-shadow: 0 0 8px rgba(255, 0, 68, 0.8); }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+</head>
+<body>
+
+    <!-- Başlat Butonu -->
+    <div id="start-overlay">
+        <button class="start-btn" onclick="startSimulation()">SİMÜLASYONU VE SESLERİ BAŞLAT</button>
+    </div>
+
+    <div class="hud" id="hud">
+        <div class="hud-header-bar" id="main-header-bar">
+            <div class="title-container" id="title-wrapper">
+                <div class="title-alarm-beacon" id="left-alarm">
+                    <div class="alarm-rotor"></div>
+                </div>
+                <div class="level-title" id="main-title">SEVİYE 1: TEKLİ BAĞ</div>
+                <div class="title-alarm-beacon" id="right-alarm">
+                    <div class="alarm-rotor"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-banner-bar">
+            <div class="pi-rule-banner" id="pi-rule-box">
+                <div class="pi-rule-icon">!</div>
+                <div class="pi-rule-text">Pi bağları asla tek başına oluşmaz! <span class="highlight">Önce sigma, sonra pi</span></div>
+            </div>
+        </div>
+
+        <div class="hud-gauge-card gauge-card-left" id="gauge-left">
+            <div class="gauge-label">Enerji Göstergesi</div>
+            <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 100 100">
+                    <circle class="gauge-bg-circle" cx="50" cy="50" r="40"></circle>
+                    <circle class="gauge-progress-circle energy-circle" id="energy-gauge-circle" cx="50" cy="50" r="40"></circle>
+                </svg>
+            </div>
+        </div>
+
+        <div class="hud-gauge-card gauge-card-right" id="gauge-right">
+            <div class="gauge-label">Mesafe Ölçer</div>
+            <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 100 100">
+                    <circle class="gauge-bg-circle" cx="50" cy="50" r="40"></circle>
+                    <circle class="gauge-progress-circle distance-circle" id="distance-gauge-circle" cx="50" cy="50" r="40"></circle>
+                </svg>
+                <span class="gauge-center-val" id="distance-val-text">154 pm</span>
+            </div>
+        </div>
+
+        <div class="hud-footer-bar" id="footer-bar">
+            <div class="hud-info-panel" id="info-panel">
+                <div class="info-item">
+                    <div class="info-label">Bağ Sayısı</div>
+                    <div class="info-value" id="bond-count-val" style="color: #00ff44; text-shadow: 0 0 8px rgba(0, 255, 68, 0.8);">0</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Bağ Uzunluğu</div>
+                    <div class="bar-row">
+                        <div class="length-bars-container" id="len-bars-container"></div>
+                        <span class="status-text status-len" id="bond-len-status">UZUN</span>
+                    </div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Bağ Sağlamlığı</div>
+                    <div class="bar-row">
+                        <div class="length-bars-container" id="strength-bars-container"></div>
+                        <span class="status-text status-strength" id="bond-strength-status">DÜŞÜK</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. SAHNE -->
+        <div class="stage4-split-container" id="stage4-split">
+            <div class="stage4-divider-1"></div>
+            <div class="stage4-divider-2"></div>
+            
+            <div class="stage4-column" id="stage4-col-left">
+                <div class="col-title" id="stage4-left-title">Tekli Bağ (C-C)</div>
+            </div>
+            <div class="stage4-column" id="stage4-col-center">
+                <div class="col-title col-title-double" id="stage4-center-title">İkili Bağ (C=C)</div>
+            </div>
+            <div class="stage4-column" id="stage4-col-right">
+                <div class="col-title col-title-triple" id="stage4-right-title">Üçlü Bağ (C≡C)</div>
+            </div>
+        </div>
+
+        <!-- 5. SAHNE: SKOR TABLOSU -->
+        <div class="stage5-container" id="stage5-container">
+            <div class="stage5-main-title" id="stage5-title">SKOR TABLOSU</div>
+            <div class="scoreboard-panel" id="scoreboard-panel">
+                <table class="score-table">
+                    <thead>
+                        <tr id="table-header-row">
+                            <th>Bağ Türü</th>
+                            <th>Bağ Sayısı (σ,π)</th>
+                            <th>Bağ Uzunluğu</th>
+                            <th>Bağ Enerjisi (Sağlamlık)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="score-row row-single" id="row-single">
+                            <td>Tekli</td>
+                            <td>1 Sigma</td>
+                            <td class="tag-length-long">Uzun</td>
+                            <td class="tag-energy-low">Düşük</td>
+                        </tr>
+                        <tr class="score-row row-double" id="row-double">
+                            <td>İkili</td>
+                            <td>1 Sigma + 1 Pi</td>
+                            <td class="tag-length-mid">Orta</td>
+                            <td class="tag-energy-mid">Orta</td>
+                        </tr>
+                        <tr class="score-row row-triple" id="row-triple">
+                            <td>Üçlü</td>
+                            <td>1 Sigma + 2 Pi</td>
+                            <td class="tag-length-short">Kısa</td>
+                            <td class="tag-energy-high">Yüksek</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="arena-container"></div>
+
+    <script>
+        // =========================================================================
+        // HARİCİ SES DOSYALARI YÖNETİMİ
+        // =========================================================================
+        const audioFiles = {
+            seviye1: new Audio('seslendirme1.wav'),
+            seviye2: new Audio('seslendirme2.wav'),
+            seviye3: new Audio('seslendirme3.wav'),
+            seviye4: new Audio('seslendirme4.wav'),
+            seviye5: new Audio('seslendirme5.wav')
+        };
+
+        let currentAudio = null;
+
+        function playAudio(key) {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+            }
+            if (audioFiles[key]) {
+                currentAudio = audioFiles[key];
+                currentAudio.play().catch(e => console.log("Ses çalma hatası:", e));
+            }
+        }
+
+        // Ses bitene kadar GSAP zaman çizelgesini duraklatıp bekletme
+        function waitForAudioToEnd(audioKey, timeline) {
+            const audio = audioFiles[audioKey];
+            if (audio) {
+                timeline.pause();
+                
+                // Eğer ses zaten bitmişse veya oynatılmıyorsa hemen devam et
+                if (audio.ended) {
+                    timeline.resume();
+                    return;
+                }
+
+                const onEnded = () => {
+                    audio.removeEventListener('ended', onEnded);
+                    timeline.resume();
+                };
+                audio.addEventListener('ended', onEnded);
+            }
+        }
+
+        function startSimulation() {
+            document.getElementById('start-overlay').style.display = 'none';
+            playAudio('seviye1');
+            tl.play();
+        }
+
+        // =========================================================================
+        // ARAYÜZ VE THREE.JS İŞLEMLERİ
+        // =========================================================================
+        const lenBarsContainer = document.getElementById('len-bars-container');
+        const lenBarElements = [];
+        for (let i = 0; i < 16; i++) {
+            const b = document.createElement('div');
+            b.className = 'len-bar inactive';
+            lenBarsContainer.appendChild(b);
+            lenBarElements.push(b);
+        }
+
+        const strengthBarsContainer = document.getElementById('strength-bars-container');
+        const strengthBarElements = [];
+        for (let i = 0; i < 16; i++) {
+            const b = document.createElement('div');
+            b.className = 'len-bar inactive';
+            strengthBarsContainer.appendChild(b);
+            strengthBarElements.push(b);
+        }
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050608, 0.03);
+
+        const bondCenterY = 2.0;
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 4.0, 11);
+        camera.lookAt(0, bondCenterY, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.LinearToneMapping;
+        document.getElementById('arena-container').appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const mainSpot = new THREE.SpotLight(0xffffff, 1.3);
+        mainSpot.position.set(0, 9, 6);
+        mainSpot.angle = Math.PI / 3;
+        mainSpot.penumbra = 0.8;
+        mainSpot.castShadow = true;
+        mainSpot.shadow.mapSize.width = 2048;
+        mainSpot.shadow.mapSize.height = 2048;
+        mainSpot.shadow.bias = -0.00008;
+        scene.add(mainSpot);
+
+        const fillLight1 = new THREE.DirectionalLight(0xffffff, 0.5);
+        fillLight1.position.set(-6, 4, 5);
+        scene.add(fillLight1);
+
+        const fillLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+        fillLight2.position.set(6, 4, 5);
+        scene.add(fillLight2);
+
+        // Zemin ve Grid
+        const groundY = 0;
+        const grid = new THREE.GridHelper(32, 32, 0x444444, 0x181a20);
+        grid.position.y = groundY + 0.005;
+        grid.material.transparent = true;
+        grid.material.opacity = 0;
+        scene.add(grid);
+
+        const groundGeo = new THREE.PlaneGeometry(60, 60);
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0x060709,
+            roughness: 0.5,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0
+        });
+        const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.position.y = groundY;
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        // Karbon Küreleri
+        const radius = 0.85;
+        const carbonMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0x2e3238,
+            roughness: 0.35,
+            metalness: 0.2,
+            clearcoat: 0.4,
+            clearcoatRoughness: 0.2
+        });
+        const atomGeometry = new THREE.SphereGeometry(radius, 64, 64);
+
+        function createTextSprite(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 160px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, 128);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(1.3, 1.3, 1);
+            return sprite;
+        }
+
+        function createContactShadow() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            gradient.addColorStop(0, 'rgba(0,0,0,0.85)');
+            gradient.addColorStop(0.35, 'rgba(0,0,0,0.4)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 128, 128);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const planeGeo = new THREE.PlaneGeometry(2.1, 2.1);
+            const planeMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+            const shadowMesh = new THREE.Mesh(planeGeo, planeMat);
+            shadowMesh.rotation.x = -Math.PI / 2;
+            shadowMesh.position.y = groundY + 0.01;
+            return shadowMesh;
+        }
+
+        // 1-3. Sahne Atom Grubu
+        const stage1to3Group = new THREE.Group();
+        scene.add(stage1to3Group);
+
+        const startX1 = -4.5;
+        const atomC1 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        atomC1.position.set(startX1, bondCenterY, 0);
+        atomC1.castShadow = true;
+        atomC1.receiveShadow = true;
+        atomC1.scale.set(0.0001, 0.0001, 0.0001);
+        atomC1.add(createTextSprite('C'));
+        stage1to3Group.add(atomC1);
+
+        const shadow1 = createContactShadow();
+        shadow1.position.x = startX1;
+        shadow1.scale.set(0.0001, 0.0001, 0.0001);
+        stage1to3Group.add(shadow1);
+
+        const startX2 = 4.5;
+        const atomC2 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        atomC2.position.set(startX2, bondCenterY, 0);
+        atomC2.castShadow = true;
+        atomC2.receiveShadow = true;
+        atomC2.scale.set(0.0001, 0.0001, 0.0001);
+        atomC2.add(createTextSprite('C'));
+        stage1to3Group.add(atomC2);
+
+        const shadow2 = createContactShadow();
+        shadow2.position.x = startX2;
+        shadow2.scale.set(0.0001, 0.0001, 0.0001);
+        stage1to3Group.add(shadow2);
+
+        // Sigma Bağı
+        const finalBondLength = 2.5;
+        const sigmaGeo = new THREE.CylinderGeometry(0.22, 0.22, finalBondLength, 32);
+        sigmaGeo.rotateZ(Math.PI / 2);
+
+        const sigmaMat = new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 0 });
+        const sigmaBond = new THREE.Mesh(sigmaGeo, sigmaMat);
+        sigmaBond.position.set(0, bondCenterY, 0);
+        sigmaBond.scale.set(0.01, 1, 0.01);
+        stage1to3Group.add(sigmaBond);
+
+        function createGlowAuraTexture(baseColor = '0, 255, 68') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+            gradient.addColorStop(0, `rgba(${baseColor}, 0.95)`);
+            gradient.addColorStop(0.35, `rgba(${baseColor}, 0.45)`);
+            gradient.addColorStop(0.7, `rgba(${baseColor}, 0.12)`);
+            gradient.addColorStop(1, `rgba(${baseColor}, 0)`);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 256, 256);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const auraTexture = createGlowAuraTexture('0, 255, 68');
+        const auraMat = new THREE.SpriteMaterial({ map: auraTexture, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const auraSprite = new THREE.Sprite(auraMat);
+        auraSprite.position.set(0, bondCenterY, 0);
+        auraSprite.scale.set(0.01, 0.01, 1);
+        stage1to3Group.add(auraSprite);
+
+        const contactMatLeft = new THREE.SpriteMaterial({ map: auraTexture, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const contactFlareLeft = new THREE.Sprite(contactMatLeft);
+        contactFlareLeft.position.set(-1.25, bondCenterY, 0);
+        contactFlareLeft.scale.set(0.01, 0.01, 1);
+        stage1to3Group.add(contactFlareLeft);
+
+        const contactMatRight = new THREE.SpriteMaterial({ map: auraTexture, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const contactFlareRight = new THREE.Sprite(contactMatRight);
+        contactFlareRight.position.set(1.25, bondCenterY, 0);
+        contactFlareRight.scale.set(0.01, 0.01, 1);
+        stage1to3Group.add(contactFlareRight);
+
+        // İki Boğumlu Düz Pi Bağı Modeli
+        function createTwoLobedStraightSausageGeo(totalLength = 4.2, baseRadius = 0.38) {
+            const radialSegs = 32;
+            const lengthSegs = 64;
+            const geo = new THREE.CylinderGeometry(baseRadius, baseRadius, totalLength, radialSegs, lengthSegs);
+            geo.rotateZ(Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const halfL = totalLength / 2;
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                let y = pos.getY(i);
+                let z = pos.getZ(i);
+
+                const normX = x / halfL;
+                const lobeShape = Math.sin(Math.PI * Math.abs(normX));
+                const profile = 0.65 + 0.55 * lobeShape;
+
+                const cap = Math.sin(Math.acos(Math.min(1.0, Math.max(-1.0, normX))));
+                const finalFactor = profile * Math.pow(cap, 0.35);
+
+                pos.setY(i, y * finalFactor);
+                pos.setZ(i, z * finalFactor);
+            }
+
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function createHalfTwoLobedSausageGeo(side = -1, totalLength = 4.2, baseRadius = 0.38) {
+            const fullGeo = createTwoLobedStraightSausageGeo(totalLength, baseRadius);
+            const pos = fullGeo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                if (side === -1 && x > 0) pos.setX(i, 0);
+                if (side === 1 && x < 0) pos.setX(i, 0);
+            }
+            fullGeo.computeVertexNormals();
+            return fullGeo;
+        }
+
+        function createPinkSausageMaterial(customEmissive = 0xff007f) {
+            return new THREE.MeshPhysicalMaterial({
+                color: 0xff1493,
+                emissive: customEmissive,
+                emissiveIntensity: 0.65,
+                roughness: 0.15,
+                metalness: 0.05,
+                transmission: 0.85,
+                thickness: 0.8,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+        }
+
+        // 1. Katman Pi Bağı (Sahne 2)
+        const piGroup1 = new THREE.Group();
+        piGroup1.position.set(0, bondCenterY, 0);
+        stage1to3Group.add(piGroup1);
+
+        const twoLobeGeo1 = createTwoLobedStraightSausageGeo(4.2, 0.38);
+
+        const piMatTop1 = createPinkSausageMaterial(0xcc0066);
+        const piTopMesh1 = new THREE.Mesh(twoLobeGeo1, piMatTop1);
+        piTopMesh1.position.set(0, 0.85, 0);
+        piGroup1.add(piTopMesh1);
+
+        const piMatBtm1 = createPinkSausageMaterial(0xcc0066);
+        const piBtmMesh1 = new THREE.Mesh(twoLobeGeo1, piMatBtm1);
+        piBtmMesh1.position.set(0, -0.85, 0);
+        piGroup1.add(piBtmMesh1);
+
+        piGroup1.scale.set(0.001, 0.001, 0.001);
+
+        // 2. Katman Pi Bağı (Sahne 3)
+        const piGroupLayer2 = new THREE.Group();
+        piGroupLayer2.position.set(0, bondCenterY, 0);
+        stage1to3Group.add(piGroupLayer2);
+
+        const twoLobeGeo2 = createTwoLobedStraightSausageGeo(4.6, 0.44);
+
+        const piMatTop2 = createPinkSausageMaterial(0xff0066);
+        const piTopMesh2 = new THREE.Mesh(twoLobeGeo2, piMatTop2);
+        piTopMesh2.position.set(0, 1.15, 0);
+        piGroupLayer2.add(piTopMesh2);
+
+        const piMatBtm2 = createPinkSausageMaterial(0xff0066);
+        const piBtmMesh2 = new THREE.Mesh(twoLobeGeo2, piMatBtm2);
+        piBtmMesh2.position.set(0, -1.15, 0);
+        piGroupLayer2.add(piBtmMesh2);
+
+        piGroupLayer2.scale.set(0.001, 0.001, 0.001);
+
+        // =========================================================================
+        // 4. SAHNE MODELLERİ
+        // =========================================================================
+        const stage4Group = new THREE.Group();
+        scene.add(stage4Group);
+
+        // Sol Sütun (Tekli Bağ)
+        const leftColCenterX = -6.0;
+        const leftColGroup = new THREE.Group();
+        leftColGroup.position.set(leftColCenterX, bondCenterY - 0.2, 0);
+        leftColGroup.scale.set(0.001, 0.001, 0.001);
+        stage4Group.add(leftColGroup);
+
+        const leftSubGroup = new THREE.Group();
+        leftColGroup.add(leftSubGroup);
+
+        const leftColAtom1 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        leftColAtom1.position.set(-1.25, 0, 0);
+        leftColAtom1.add(createTextSprite('C'));
+        leftSubGroup.add(leftColAtom1);
+
+        const halfBondLen = 1.25;
+        const halfSigmaGeo = new THREE.CylinderGeometry(0.20, 0.20, halfBondLen, 32);
+        halfSigmaGeo.rotateZ(Math.PI / 2);
+
+        const halfSigmaMat1 = new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1 });
+        const bondHalfLeft = new THREE.Mesh(halfSigmaGeo, halfSigmaMat1);
+        bondHalfLeft.position.set(-halfBondLen / 2, 0, 0);
+        leftSubGroup.add(bondHalfLeft);
+
+        const rightSubGroup = new THREE.Group();
+        leftColGroup.add(rightSubGroup);
+
+        const leftColAtom2 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        leftColAtom2.position.set(1.25, 0, 0);
+        leftColAtom2.add(createTextSprite('C'));
+        rightSubGroup.add(leftColAtom2);
+
+        const halfSigmaMat2 = new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1 });
+        const bondHalfRight = new THREE.Mesh(halfSigmaGeo, halfSigmaMat2);
+        bondHalfRight.position.set(halfBondLen / 2, 0, 0);
+        rightSubGroup.add(bondHalfRight);
+
+        const sparkTex = createGlowAuraTexture('255, 255, 255');
+        const sparkMat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const sparkSprite = new THREE.Sprite(sparkMat);
+        sparkSprite.position.set(0, 0, 0.2);
+        sparkSprite.scale.set(0.01, 0.01, 1);
+        leftColGroup.add(sparkSprite);
+
+        const debrisPieces = [];
+        const debrisGroup = new THREE.Group();
+        leftColGroup.add(debrisGroup);
+
+        const debrisMat = new THREE.MeshBasicMaterial({ color: 0x00ff66, transparent: true, opacity: 0 });
+        for (let i = 0; i < 22; i++) {
+            const sz = 0.05 + Math.random() * 0.09;
+            const debGeo = new THREE.BoxGeometry(sz, sz, sz);
+            const debMesh = new THREE.Mesh(debGeo, debrisMat.clone());
+            debMesh.visible = false;
+            debrisGroup.add(debMesh);
+            debrisPieces.push(debMesh);
+        }
+
+        const hammerPivot = new THREE.Group();
+        leftColGroup.add(hammerPivot);
+
+        const handleLength = 2.8; 
+        const headWidth = 0.85;   
+        const headHeight = 0.65;  
+        const headDepth = 0.65;   
+
+        const hammerModel = new THREE.Group();
+        hammerPivot.add(hammerModel);
+
+        const hammerHandleGeo = new THREE.CylinderGeometry(0.09, 0.11, handleLength, 16);
+        const hammerHandleMat = new THREE.MeshStandardMaterial({ color: 0x1f242e, metalness: 0.6, roughness: 0.4 });
+        const hammerHandle = new THREE.Mesh(hammerHandleGeo, hammerHandleMat);
+        hammerHandle.position.set(0, -handleLength / 2, 0);
+        hammerHandle.castShadow = true;
+        hammerModel.add(hammerHandle);
+
+        const gripGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.75, 16);
+        const gripMat = new THREE.MeshStandardMaterial({ color: 0x00d4ff, metalness: 0.2, roughness: 0.7 });
+        const gripMesh = new THREE.Mesh(gripGeo, gripMat);
+        gripMesh.position.set(0, -0.4, 0);
+        hammerModel.add(gripMesh);
+
+        const hammerHeadGeo = new THREE.BoxGeometry(headWidth, headHeight, headDepth);
+        const hammerHeadMat = new THREE.MeshPhysicalMaterial({
+            color: 0x00bfff,
+            emissive: 0x0066cc,
+            emissiveIntensity: 0.8,
+            metalness: 0.9,
+            roughness: 0.15,
+            clearcoat: 1.0
+        });
+        const hammerHead = new THREE.Mesh(hammerHeadGeo, hammerHeadMat);
+        hammerHead.position.set(0, -handleLength, 0);
+        hammerHead.castShadow = true;
+        hammerModel.add(hammerHead);
+
+        const capGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24);
+        capGeo.rotateZ(Math.PI / 2);
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xebf8ff, metalness: 0.95, roughness: 0.1 });
+
+        const capLeft = new THREE.Mesh(capGeo, capMat);
+        capLeft.position.set(-headWidth / 2 - 0.04, -handleLength, 0);
+        hammerModel.add(capLeft);
+
+        const capRight = new THREE.Mesh(capGeo, capMat);
+        capRight.position.set(headWidth / 2 + 0.04, -handleLength, 0);
+        hammerModel.add(capRight);
+
+        const hammerAuraTex = createGlowAuraTexture('0, 204, 255');
+        const hammerAuraMat = new THREE.SpriteMaterial({ map: hammerAuraTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.85 });
+        const hammerAura = new THREE.Sprite(hammerAuraMat);
+        hammerAura.position.set(0, -handleLength, 0);
+        hammerAura.scale.set(2.8, 2.8, 1);
+        hammerModel.add(hammerAura);
+
+        hammerPivot.position.set(0, handleLength + (headHeight / 2) - 0.05, 0);
+        hammerPivot.rotation.z = -1.48;
+        hammerPivot.scale.set(0.001, 0.001, 0.001);
+
+        // Orta Sütun (İkili Bağ)
+        const centerColGroup = new THREE.Group();
+        centerColGroup.position.set(0, bondCenterY - 0.2, 0);
+        centerColGroup.scale.set(0.001, 0.001, 0.001);
+        stage4Group.add(centerColGroup);
+
+        const doubleLeftGroup = new THREE.Group();
+        centerColGroup.add(doubleLeftGroup);
+
+        const doubleRightGroup = new THREE.Group();
+        centerColGroup.add(doubleRightGroup);
+
+        const doubleAtomC1 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        doubleAtomC1.position.set(-1.50, 0, 0);
+        doubleAtomC1.add(createTextSprite('C'));
+        doubleLeftGroup.add(doubleAtomC1);
+
+        const doubleAtomC2 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        doubleAtomC2.position.set(1.50, 0, 0);
+        doubleAtomC2.add(createTextSprite('C'));
+        doubleRightGroup.add(doubleAtomC2);
+
+        const doubleSigmaHalfLen = 1.50;
+        const doubleSigmaHalfGeo = new THREE.CylinderGeometry(0.22, 0.22, doubleSigmaHalfLen, 32);
+        doubleSigmaHalfGeo.rotateZ(Math.PI / 2);
+
+        const doubleSigmaMat = new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1.0 });
+        const doubleSigmaLeftMesh = new THREE.Mesh(doubleSigmaHalfGeo, doubleSigmaMat);
+        doubleSigmaLeftMesh.position.set(-doubleSigmaHalfLen / 2, 0, 0);
+        doubleLeftGroup.add(doubleSigmaLeftMesh);
+
+        const doubleSigmaRightMesh = new THREE.Mesh(doubleSigmaHalfGeo, doubleSigmaMat);
+        doubleSigmaRightMesh.position.set(doubleSigmaHalfLen / 2, 0, 0);
+        doubleRightGroup.add(doubleSigmaRightMesh);
+
+        const doubleAuraTex = createGlowAuraTexture('0, 255, 68');
+        const doubleAuraLeft = new THREE.Sprite(new THREE.SpriteMaterial({ map: doubleAuraTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.85 }));
+        doubleAuraLeft.position.set(-0.90, 0, 0);
+        doubleAuraLeft.scale.set(1.2, 1.2, 1);
+        doubleLeftGroup.add(doubleAuraLeft);
+
+        const doubleAuraRight = new THREE.Sprite(new THREE.SpriteMaterial({ map: doubleAuraTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.85 }));
+        doubleAuraRight.position.set(0.90, 0, 0);
+        doubleAuraRight.scale.set(1.2, 1.2, 1);
+        doubleRightGroup.add(doubleAuraRight);
+
+        const sosisScaleX = 0.72;
+        const sosisScaleY = 0.95;
+        const sosisScaleZ = 1.35;
+
+        const stage2PiMat = createPinkSausageMaterial(0xcc0066);
+        stage2PiMat.opacity = 0.82;
+
+        const halfSausageGeoLeft = createHalfTwoLobedSausageGeo(-1, 4.2, 0.38);
+        const doublePiTopLeftMesh = new THREE.Mesh(halfSausageGeoLeft, stage2PiMat);
+        doublePiTopLeftMesh.position.set(0, 0.85, 0);
+        doublePiTopLeftMesh.scale.set(sosisScaleX, sosisScaleY, sosisScaleZ);
+        doubleLeftGroup.add(doublePiTopLeftMesh);
+
+        const halfSausageGeoRight = createHalfTwoLobedSausageGeo(1, 4.2, 0.38);
+        const doublePiTopRightMesh = new THREE.Mesh(halfSausageGeoRight, stage2PiMat);
+        doublePiTopRightMesh.position.set(0, 0.85, 0);
+        doublePiTopRightMesh.scale.set(sosisScaleX, sosisScaleY, sosisScaleZ);
+        doubleRightGroup.add(doublePiTopRightMesh);
+
+        const doublePiBtmLeftMesh = new THREE.Mesh(halfSausageGeoLeft, stage2PiMat);
+        doublePiBtmLeftMesh.position.set(0, -0.85, 0);
+        doublePiBtmLeftMesh.scale.set(sosisScaleX, sosisScaleY, sosisScaleZ);
+        doubleLeftGroup.add(doublePiBtmLeftMesh);
+
+        const doublePiBtmRightMesh = new THREE.Mesh(halfSausageGeoRight, stage2PiMat);
+        doublePiBtmRightMesh.position.set(0, -0.85, 0);
+        doublePiBtmRightMesh.scale.set(sosisScaleX, sosisScaleY, sosisScaleZ);
+        doubleRightGroup.add(doublePiBtmRightMesh);
+
+        const fireSparkTex = createGlowAuraTexture('255, 120, 0');
+        const fireSparkMat = new THREE.SpriteMaterial({ map: fireSparkTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const fireSparkSprite = new THREE.Sprite(fireSparkMat);
+        fireSparkSprite.position.set(0, 0.85, 0.25);
+        fireSparkSprite.scale.set(0.01, 0.01, 1);
+        centerColGroup.add(fireSparkSprite);
+
+        const fireDebrisPieces = [];
+        const fireDebrisGroup = new THREE.Group();
+        centerColGroup.add(fireDebrisGroup);
+
+        const fireDebrisColors = [0xff3300, 0xff7700, 0xffaa00, 0xff0044];
+        for (let i = 0; i < 36; i++) {
+            const sz = 0.06 + Math.random() * 0.12;
+            const debMat = new THREE.MeshBasicMaterial({
+                color: fireDebrisColors[Math.floor(Math.random() * fireDebrisColors.length)],
+                transparent: true,
+                opacity: 0
+            });
+            const debMesh = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), debMat);
+            debMesh.visible = false;
+            fireDebrisGroup.add(debMesh);
+            fireDebrisPieces.push(debMesh);
+        }
+
+        const fireHammerPivot = new THREE.Group();
+        centerColGroup.add(fireHammerPivot);
+
+        const fireHandleLength = 3.3; 
+        const fireHeadWidth = 1.15;   
+        const fireHeadHeight = 0.85;  
+        const fireHeadDepth = 0.85;   
+
+        const fireHammerModel = new THREE.Group();
+        fireHammerPivot.add(fireHammerModel);
+
+        const fireHandleGeo = new THREE.CylinderGeometry(0.12, 0.15, fireHandleLength, 16);
+        const fireHandleMat = new THREE.MeshStandardMaterial({ color: 0x181312, roughness: 0.4, metalness: 0.8 });
+        const fireHandle = new THREE.Mesh(fireHandleGeo, fireHandleMat);
+        fireHandle.position.set(0, -fireHandleLength / 2, 0);
+        fireHammerModel.add(fireHandle);
+
+        const fireGripGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.9, 16);
+        const fireGripMat = new THREE.MeshStandardMaterial({ color: 0xff3300, roughness: 0.5, metalness: 0.2 });
+        const fireGrip = new THREE.Mesh(fireGripGeo, fireGripMat);
+        fireGrip.position.set(0, -0.45, 0);
+        fireHammerModel.add(fireGrip);
+
+        const fireHeadGeo = new THREE.BoxGeometry(fireHeadWidth, fireHeadHeight, fireHeadDepth);
+        const fireHeadMat = new THREE.MeshPhysicalMaterial({
+            color: 0xff3300,
+            emissive: 0xff4400,
+            emissiveIntensity: 1.2,
+            metalness: 0.75,
+            roughness: 0.2,
+            clearcoat: 0.8
+        });
+        const fireHead = new THREE.Mesh(fireHeadGeo, fireHeadMat);
+        fireHead.position.set(0, -fireHandleLength, 0);
+        fireHammerModel.add(fireHead);
+
+        const fireCapGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.14, 24);
+        fireCapGeo.rotateZ(Math.PI / 2);
+        const fireCapMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.9, roughness: 0.1 });
+
+        const fireCapLeft = new THREE.Mesh(fireCapGeo, fireCapMat);
+        fireCapLeft.position.set(-fireHeadWidth / 2 - 0.05, -fireHandleLength, 0);
+        fireHammerModel.add(fireCapLeft);
+
+        const fireCapRight = new THREE.Mesh(fireCapGeo, fireCapMat);
+        fireCapRight.position.set(fireHeadWidth / 2 + 0.05, -fireHandleLength, 0);
+        fireHammerModel.add(fireCapRight);
+
+        const fireAuraTex = createGlowAuraTexture('255, 80, 0');
+        const fireAuraMat = new THREE.SpriteMaterial({ map: fireAuraTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.9 });
+        const fireAura = new THREE.Sprite(fireAuraMat);
+        fireAura.position.set(0, -fireHandleLength, 0);
+        fireAura.scale.set(3.8, 3.8, 1);
+        fireHammerModel.add(fireAura);
+
+        fireHammerPivot.position.set(0, 0.85 + fireHandleLength + (fireHeadHeight / 2) - 0.05, 0);
+        fireHammerPivot.rotation.z = -1.48;
+        fireHammerPivot.scale.set(0.001, 0.001, 0.001);
+
+        // Sağ Sütun (Üçlü Bağ)
+        const rightColCenterX = 6.0;
+        const rightColGroup = new THREE.Group();
+        rightColGroup.position.set(rightColCenterX, bondCenterY - 0.2, 0);
+        rightColGroup.scale.set(0.001, 0.001, 0.001);
+        stage4Group.add(rightColGroup);
+
+        const tripleLeftGroup = new THREE.Group();
+        rightColGroup.add(tripleLeftGroup);
+
+        const tripleRightGroup = new THREE.Group();
+        rightColGroup.add(tripleRightGroup);
+
+        const tripleAtomC1 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        tripleAtomC1.position.set(-0.92, 0, 0);
+        tripleAtomC1.add(createTextSprite('C'));
+        tripleLeftGroup.add(tripleAtomC1);
+
+        const tripleAtomC2 = new THREE.Mesh(atomGeometry, carbonMaterial);
+        tripleAtomC2.position.set(0.92, 0, 0);
+        tripleAtomC2.add(createTextSprite('C'));
+        tripleRightGroup.add(tripleAtomC2);
+
+        const tripleSigmaLen = 0.95;
+        const tripleSigmaGeo = new THREE.CylinderGeometry(0.24, 0.24, tripleSigmaLen, 32);
+        tripleSigmaGeo.rotateZ(Math.PI / 2);
+        const tripleSigmaMat = new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 0.95 });
+
+        const tripleSigmaLeft = new THREE.Mesh(tripleSigmaGeo, tripleSigmaMat);
+        tripleSigmaLeft.position.set(-tripleSigmaLen / 2, 0, 0);
+        tripleLeftGroup.add(tripleSigmaLeft);
+
+        const tripleSigmaRight = new THREE.Mesh(tripleSigmaGeo, tripleSigmaMat);
+        tripleSigmaRight.position.set(tripleSigmaLen / 2, 0, 0);
+        tripleRightGroup.add(tripleSigmaRight);
+
+        const stage3PiMat1 = createPinkSausageMaterial(0xcc0066);
+        stage3PiMat1.opacity = 0.88;
+
+        const tripPi1TopLeft = new THREE.Mesh(halfSausageGeoLeft, stage3PiMat1);
+        tripPi1TopLeft.position.set(0, 0.85, 0);
+        tripPi1TopLeft.scale.set(0.50, 0.80, 1.20);
+        tripleLeftGroup.add(tripPi1TopLeft);
+
+        const tripPi1TopRight = new THREE.Mesh(halfSausageGeoRight, stage3PiMat1);
+        tripPi1TopRight.position.set(0, 0.85, 0);
+        tripPi1TopRight.scale.set(0.50, 0.80, 1.20);
+        tripleRightGroup.add(tripPi1TopRight);
+
+        const tripPi1BtmLeft = new THREE.Mesh(halfSausageGeoLeft, stage3PiMat1);
+        tripPi1BtmLeft.position.set(0, -0.85, 0);
+        tripPi1BtmLeft.scale.set(0.50, 0.80, 1.20);
+        tripleLeftGroup.add(tripPi1BtmLeft);
+
+        const tripPi1BtmRight = new THREE.Mesh(halfSausageGeoRight, stage3PiMat1);
+        tripPi1BtmRight.position.set(0, -0.85, 0);
+        tripPi1BtmRight.scale.set(0.50, 0.80, 1.20);
+        tripleRightGroup.add(tripPi1BtmRight);
+
+        const halfSausageGeo2Left = createHalfTwoLobedSausageGeo(-1, 4.6, 0.44);
+        const halfSausageGeo2Right = createHalfTwoLobedSausageGeo(1, 4.6, 0.44);
+
+        const stage3PiMat2 = createPinkSausageMaterial(0xff0066);
+        stage3PiMat2.opacity = 0.92;
+
+        const tripPi2TopLeft = new THREE.Mesh(halfSausageGeo2Left, stage3PiMat2);
+        tripPi2TopLeft.position.set(0, 1.15, 0);
+        tripPi2TopLeft.scale.set(0.76, 0.88, 1.60);
+        tripleLeftGroup.add(tripPi2TopLeft);
+
+        const tripPi2TopRight = new THREE.Mesh(halfSausageGeo2Right, stage3PiMat2);
+        tripPi2TopRight.position.set(0, 1.15, 0);
+        tripPi2TopRight.scale.set(0.76, 0.88, 1.60);
+        tripleRightGroup.add(tripPi2TopRight);
+
+        const tripPi2BtmLeft = new THREE.Mesh(halfSausageGeo2Left, stage3PiMat2);
+        tripPi2BtmLeft.position.set(0, -1.15, 0);
+        tripPi2BtmLeft.scale.set(0.76, 0.88, 1.60);
+        tripleLeftGroup.add(tripPi2BtmLeft);
+
+        const tripPi2BtmRight = new THREE.Mesh(halfSausageGeo2Right, stage3PiMat2);
+        tripPi2BtmRight.position.set(0, -1.15, 0);
+        tripPi2BtmRight.scale.set(0.76, 0.88, 1.60);
+        tripleRightGroup.add(tripPi2BtmRight);
+
+        const tripleSparkTex = createGlowAuraTexture('255, 30, 80');
+        const tripleSparkMat = new THREE.SpriteMaterial({ map: tripleSparkTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const tripleSparkSprite = new THREE.Sprite(tripleSparkMat);
+        tripleSparkSprite.position.set(0, 0.85, 0.35);
+        tripleSparkSprite.scale.set(0.01, 0.01, 1);
+        rightColGroup.add(tripleSparkSprite);
+
+        const hotWhiteSparkTex = createGlowAuraTexture('255, 255, 255');
+        const hotWhiteSparkMat = new THREE.SpriteMaterial({ map: hotWhiteSparkTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0 });
+        const hotWhiteSparkSprite = new THREE.Sprite(hotWhiteSparkMat);
+        hotWhiteSparkSprite.position.set(0, 0.85, 0.4);
+        hotWhiteSparkSprite.scale.set(0.01, 0.01, 1);
+        rightColGroup.add(hotWhiteSparkSprite);
+
+        const tripleDebrisGroup = new THREE.Group();
+        rightColGroup.add(tripleDebrisGroup);
+        const tripleDebrisPieces = [];
+
+        const tripleDebrisColors = [0xff0044, 0xff007f, 0xff3300, 0xffffff, 0xffaa00, 0x00ff66];
+        for (let i = 0; i < 80; i++) {
+            const sz = 0.08 + Math.random() * 0.16;
+            const debMat = new THREE.MeshBasicMaterial({
+                color: tripleDebrisColors[Math.floor(Math.random() * tripleDebrisColors.length)],
+                transparent: true,
+                opacity: 0
+            });
+            const debMesh = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), debMat);
+            debMesh.visible = false;
+            tripleDebrisGroup.add(debMesh);
+            tripleDebrisPieces.push(debMesh);
+        }
+
+        const giantSledgePivot = new THREE.Group();
+        rightColGroup.add(giantSledgePivot);
+
+        const sledgeHandleLen = 4.2; 
+        const sledgeHeadW = 1.65;    
+        const sledgeHeadH = 1.25;    
+        const sledgeHeadD = 1.25;    
+
+        const giantSledgeModel = new THREE.Group();
+        giantSledgePivot.add(giantSledgeModel);
+
+        const sledgeHandleGeo = new THREE.CylinderGeometry(0.16, 0.20, sledgeHandleLen, 16);
+        const sledgeHandleMat = new THREE.MeshStandardMaterial({ color: 0x151214, metalness: 0.85, roughness: 0.3 });
+        const sledgeHandle = new THREE.Mesh(sledgeHandleGeo, sledgeHandleMat);
+        sledgeHandle.position.set(0, -sledgeHandleLen / 2, 0);
+        giantSledgeModel.add(sledgeHandle);
+
+        const sledgeGripGeo = new THREE.CylinderGeometry(0.21, 0.21, 1.2, 16);
+        const sledgeGripMat = new THREE.MeshStandardMaterial({ color: 0x990022, roughness: 0.6 });
+        const sledgeGrip = new THREE.Mesh(sledgeGripGeo, sledgeGripMat);
+        sledgeGrip.position.set(0, -0.6, 0);
+        giantSledgeModel.add(sledgeGrip);
+
+        const sledgeHeadGeo = new THREE.BoxGeometry(sledgeHeadW, sledgeHeadH, sledgeHeadD);
+        const sledgeHeadMat = new THREE.MeshPhysicalMaterial({
+            color: 0xff002b,
+            emissive: 0xbb0025,
+            emissiveIntensity: 1.35,
+            metalness: 0.85,
+            roughness: 0.18,
+            clearcoat: 1.0
+        });
+        const sledgeHead = new THREE.Mesh(sledgeHeadGeo, sledgeHeadMat);
+        sledgeHead.position.set(0, -sledgeHandleLen, 0);
+        giantSledgeModel.add(sledgeHead);
+
+        const sledgeCapGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.18, 24);
+        sledgeCapGeo.rotateZ(Math.PI / 2);
+        const sledgeCapMat = new THREE.MeshStandardMaterial({ color: 0xff5577, metalness: 0.95, roughness: 0.1 });
+
+        const sledgeCapL = new THREE.Mesh(sledgeCapGeo, sledgeCapMat);
+        sledgeCapL.position.set(-sledgeHeadW / 2 - 0.05, -sledgeHandleLen, 0);
+        giantSledgeModel.add(sledgeCapL);
+
+        const sledgeCapR = new THREE.Mesh(sledgeCapGeo, sledgeCapMat);
+        sledgeCapR.position.set(sledgeHeadW / 2 + 0.05, -sledgeHandleLen, 0);
+        giantSledgeModel.add(sledgeCapR);
+
+        const sledgeAuraTex = createGlowAuraTexture('255, 0, 68');
+        const sledgeAuraMat = new THREE.SpriteMaterial({ map: sledgeAuraTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.95 });
+        const sledgeAura = new THREE.Sprite(sledgeAuraMat);
+        sledgeAura.position.set(0, -sledgeHandleLen, 0);
+        sledgeAura.scale.set(5.2, 5.2, 1);
+        giantSledgeModel.add(sledgeAura);
+
+        const sparkEmitterGroup = new THREE.Group();
+        sparkEmitterGroup.position.set(0, -sledgeHandleLen, 0);
+        sparkEmitterGroup.visible = false;
+        giantSledgeModel.add(sparkEmitterGroup);
+
+        const hammerSparkGeo = new THREE.BufferGeometry();
+        const hammerSparkCount = 36;
+        const hammerSparkPos = new Float32Array(hammerSparkCount * 3);
+        for(let i=0; i < hammerSparkCount*3; i+=3) {
+            hammerSparkPos[i] = (Math.random() - 0.5) * 1.8;
+            hammerSparkPos[i+1] = (Math.random() - 0.5) * 1.5;
+            hammerSparkPos[i+2] = (Math.random() - 0.5) * 1.5;
+        }
+        hammerSparkGeo.setAttribute('position', new THREE.BufferAttribute(hammerSparkPos, 3));
+        const hammerSparkMaterial = new THREE.PointsMaterial({
+            color: 0xff3355,
+            size: 0.18,
+            transparent: true,
+            blending: THREE.AdditiveBlending
+        });
+        const hammerSparkPoints = new THREE.Points(hammerSparkGeo, hammerSparkMaterial);
+        sparkEmitterGroup.add(hammerSparkPoints);
+
+        giantSledgePivot.position.set(0, 0.85 + sledgeHandleLen + (sledgeHeadH / 2) - 0.05, 0);
+        giantSledgePivot.rotation.z = -1.48;
+        giantSledgePivot.scale.set(0.001, 0.001, 0.001);
+
+        // Kadran Fonksiyonu
+        const CIRCLE_CIRCUMFERENCE = 251.3;
+        function setGaugeValue(circleElement, percent) {
+            const offset = CIRCLE_CIRCUMFERENCE - (percent / 100) * CIRCLE_CIRCUMFERENCE;
+            circleElement.style.strokeDashoffset = offset;
+        }
+
+        const energyCircle = document.getElementById('energy-gauge-circle');
+        const distanceCircle = document.getElementById('distance-gauge-circle');
+        setGaugeValue(energyCircle, 10);
+        setGaugeValue(distanceCircle, 100);
+
+        // =========================================================================
+        // GSAP ZAMAN ÇİZELGESİ (SES SENKRONİZASYONLU)
+        // =========================================================================
+        const tl = gsap.timeline({ paused: true });
+
+        // 1. SAHNE: TEKLİ BAĞ
+        tl.to('#title-wrapper', { duration: 1.0, opacity: 1, y: 0, ease: 'power2.out' }, 0.0);
+        tl.to([grid.material, groundMat], { duration: 1.0, opacity: 1, ease: 'power2.out' }, 1.0);
+        tl.to([atomC1.scale, atomC2.scale, shadow1.scale, shadow2.scale], { duration: 1.0, x: 1, y: 1, z: 1, ease: 'back.out(1.4)' }, 2.0);
+        tl.to('#gauge-left', { duration: 1.0, opacity: 1, y: 0, ease: 'power2.out' }, 3.0);
+        tl.to('#gauge-right', { duration: 1.0, opacity: 1, y: 0, ease: 'power2.out' }, 3.0);
+        tl.to('#info-panel', { duration: 1.0, opacity: 1, y: 0, ease: 'power3.out' }, 4.0);
+
+        const approachStart = 6.0;
+        const approachDuration = 10.0;
+        tl.to([atomC1.position, shadow1.position], { duration: approachDuration, x: -2.10, ease: 'power1.inOut' }, approachStart);
+        tl.to([atomC2.position, shadow2.position], { duration: approachDuration, x: 2.10, ease: 'power1.inOut' }, approachStart);
+
+        const stage1State = { energyPercent: 10, distancePercent: 100, lenBars: 0, strengthBars: 0 };
+        tl.to(stage1State, {
+            duration: approachDuration,
+            energyPercent: 30,
+            distancePercent: 85,
+            lenBars: 11,
+            strengthBars: 4,
+            ease: 'power1.inOut',
+            onUpdate: () => {
+                setGaugeValue(energyCircle, stage1State.energyPercent);
+                setGaugeValue(distanceCircle, stage1State.distancePercent);
+
+                const cLen = Math.floor(stage1State.lenBars);
+                for (let i = 0; i < 16; i++) {
+                    lenBarElements[i].className = (i < cLen) ? 'len-bar active-green' : 'len-bar inactive';
+                }
+                const cStr = Math.floor(stage1State.strengthBars);
+                for (let i = 0; i < 16; i++) {
+                    strengthBarElements[i].className = (i < cStr) ? 'len-bar active-orange' : 'len-bar inactive';
+                }
+            }
+        }, approachStart);
+
+        tl.to(sigmaMat, { duration: 2.0, opacity: 1.0, ease: 'power2.out' }, 14.0);
+        tl.to(sigmaBond.scale, { duration: 2.0, x: 1, z: 1, ease: 'back.out(1.5)' }, 14.0);
+        tl.to(auraMat, { duration: 2.0, opacity: 0.85, ease: 'power2.out' }, 14.0);
+        tl.to(auraSprite.scale, { duration: 2.0, x: 4.2, y: 1.8, ease: 'back.out(1.2)' }, 14.0);
+        tl.to([contactMatLeft, contactMatRight], { duration: 2.0, opacity: 0.75, ease: 'power2.out' }, 14.0);
+        tl.to([contactFlareLeft.scale, contactFlareRight.scale], { duration: 2.0, x: 1.2, y: 1.2, ease: 'back.out(1.3)' }, 14.0);
+
+        tl.call(() => {
+            document.getElementById('distance-val-text').classList.add('visible');
+            document.getElementById('bond-len-status').classList.add('visible');
+            document.getElementById('bond-strength-status').classList.add('visible');
+            document.getElementById('bond-count-val').textContent = '1';
+        }, null, 14.0);
+
+        // Seviye 1 Bitişi ve Seslandirme1 Dinleme Beklemesi
+        tl.call(() => {
+            waitForAudioToEnd('seviye1', tl);
+        }, null, 16.0);
+
+
+        // 2. SAHNE: ÇİFT BAĞ
+        tl.call(() => {
+            playAudio('seviye2');
+        });
+
+        tl.to('#title-wrapper', {
+            duration: 0.4,
+            opacity: 0,
+            y: -30,
+            ease: 'power2.in',
+            onComplete: () => {
+                const title = document.getElementById('main-title');
+                title.textContent = 'SEVİYE 2: ÇİFT BAĞ';
+                title.classList.add('level-pulse-pink');
+            }
+        });
+
+        tl.to('#title-wrapper', { duration: 0.5, opacity: 1, y: 0, ease: 'back.out(1.5)' });
+
+        tl.to([piMatTop1, piMatBtm1], { duration: 1.4, opacity: 0.82, ease: 'power2.out' });
+        tl.to(piGroup1.scale, { duration: 1.6, x: 1.0, y: 1.0, z: 1.0, ease: 'back.out(1.2)' }, "<");
+
+        tl.to('#pi-rule-box', { duration: 0.6, opacity: 1, y: 0, scale: 1, ease: 'back.out(1.5)' });
+        tl.to('#pi-rule-box', { duration: 0.5, opacity: 0, y: -15, scale: 0.9, ease: 'power2.in' }, "+=4.0");
+
+        const snapDuration = 4.5;
+
+        tl.to([atomC1.position, shadow1.position], { duration: snapDuration, x: -1.50, ease: 'elastic.out(1, 0.5)' });
+        tl.to([atomC2.position, shadow2.position], { duration: snapDuration, x: 1.50, ease: 'elastic.out(1, 0.5)' }, "<");
+        tl.to(sigmaBond.scale, { duration: snapDuration, y: 0.72, ease: 'elastic.out(1, 0.5)' }, "<");
+        tl.to(contactFlareLeft.position, { duration: snapDuration, x: -0.90, ease: 'elastic.out(1, 0.5)' }, "<");
+        tl.to(contactFlareRight.position, { duration: snapDuration, x: 0.90, ease: 'elastic.out(1, 0.5)' }, "<");
+
+        tl.to(piGroup1.scale, {
+            duration: snapDuration,
+            x: 0.72,
+            y: 0.95,
+            z: 1.35,
+            ease: 'elastic.out(1, 0.5)'
+        }, "<");
+
+        const stage2State = { energyPercent: 30, distancePercent: 85, lenBars: 11, strengthBars: 4 };
+        tl.to(stage2State, {
+            duration: snapDuration,
+            energyPercent: 65,
+            distancePercent: 68,
+            lenBars: 7,
+            strengthBars: 9,
+            ease: 'power2.out',
+            onUpdate: () => {
+                setGaugeValue(energyCircle, stage2State.energyPercent);
+                setGaugeValue(distanceCircle, stage2State.distancePercent);
+
+                const cLen = Math.floor(stage2State.lenBars);
+                for (let i = 0; i < 16; i++) {
+                    lenBarElements[i].className = (i < cLen) ? 'len-bar active-green' : 'len-bar inactive';
+                }
+                const cStr = Math.floor(stage2State.strengthBars);
+                for (let i = 0; i < 16; i++) {
+                    strengthBarElements[i].className = (i < cStr) ? 'len-bar active-orange' : 'len-bar inactive';
+                }
+            }
+        }, "<");
+
+        tl.call(() => {
+            document.getElementById('bond-count-val').textContent = '2';
+            const lenStatus = document.getElementById('bond-len-status');
+            lenStatus.textContent = 'ORTA';
+            lenStatus.style.color = '#aaff00';
+
+            const strengthStatus = document.getElementById('bond-strength-status');
+            strengthStatus.textContent = 'ORTA';
+            strengthStatus.style.color = '#ffcc00';
+
+            document.getElementById('distance-val-text').textContent = '134 pm';
+        });
+
+        // Seviye 2 Bitişi ve Seslandirme2 Dinleme Beklemesi
+        tl.call(() => {
+            waitForAudioToEnd('seviye2', tl);
+        });
+
+
+        // 3. SAHNE: ÜÇLÜ BAĞ
+        tl.call(() => {
+            playAudio('seviye3');
+        });
+
+        tl.to('#title-wrapper', {
+            duration: 0.5,
+            opacity: 0,
+            y: -30,
+            ease: 'power2.in',
+            onComplete: () => {
+                const title = document.getElementById('main-title');
+                title.textContent = 'SEVİYE 3 : ÜÇLÜ BAĞ - MAKSİMUM GÜÇ';
+                title.classList.remove('level-pulse-pink');
+                title.classList.add('level-pulse-red');
+
+                document.getElementById('left-alarm').classList.add('active');
+                document.getElementById('right-alarm').classList.add('active');
+            }
+        });
+
+        tl.to('#title-wrapper', { duration: 0.8, opacity: 1, y: 0, ease: 'back.out(1.5)' });
+
+        const snapTripleDuration = 8.5;
+
+        tl.to([piMatTop2, piMatBtm2], { duration: 1.8, opacity: 0.88, ease: 'power2.out' });
+
+        tl.to([atomC1.position, shadow1.position], {
+            duration: snapTripleDuration,
+            x: -0.92,
+            ease: 'elastic.out(1, 0.65)'
+        }, "<");
+
+        tl.to([atomC2.position, shadow2.position], {
+            duration: snapTripleDuration,
+            x: 0.92,
+            ease: 'elastic.out(1, 0.65)'
+        }, "<");
+
+        tl.to(piGroup1.scale, {
+            duration: snapTripleDuration,
+            x: 0.50,
+            y: 0.80,
+            z: 1.20,
+            ease: 'elastic.out(1, 0.65)'
+        }, "<");
+
+        tl.to(piGroupLayer2.scale, {
+            duration: snapTripleDuration,
+            x: 0.76,
+            y: 0.88,
+            z: 1.60,
+            ease: 'elastic.out(1, 0.65)'
+        }, "<");
+
+        tl.to([sigmaMat, auraMat, contactMatLeft, contactMatRight], {
+            duration: 1.8,
+            opacity: 0,
+            ease: 'power2.inOut'
+        }, "<");
+
+        tl.to([sigmaBond.scale, auraSprite.scale, contactFlareLeft.scale, contactFlareRight.scale], {
+            duration: 1.8,
+            x: 0,
+            y: 0,
+            z: 0,
+            ease: 'power2.in',
+            onComplete: () => {
+                sigmaBond.visible = false;
+                auraSprite.visible = false;
+                contactFlareLeft.visible = false;
+                contactFlareRight.visible = false;
+            }
+        }, "<");
+
+        const stage3State = { energyPercent: 65, distancePercent: 68, lenBars: 7, strengthBars: 9 };
+        tl.to(stage3State, {
+            duration: snapTripleDuration,
+            energyPercent: 100,
+            distancePercent: 40,
+            lenBars: 3,
+            strengthBars: 16,
+            ease: 'power2.out',
+            onUpdate: () => {
+                setGaugeValue(energyCircle, stage3State.energyPercent);
+                setGaugeValue(distanceCircle, stage3State.distancePercent);
+
+                const cLen = Math.floor(stage3State.lenBars);
+                for (let i = 0; i < 16; i++) {
+                    lenBarElements[i].className = (i < cLen) ? 'len-bar active-green' : 'len-bar inactive';
+                }
+                const cStr = Math.floor(stage3State.strengthBars);
+                for (let i = 0; i < 16; i++) {
+                    strengthBarElements[i].className = (i < cStr) ? 'len-bar active-red' : 'len-bar inactive';
+                }
+            }
+        }, "<");
+
+        tl.call(() => {
+            document.getElementById('bond-count-val').textContent = '3';
+            document.getElementById('bond-count-val').style.color = '#ff0044';
+            document.getElementById('bond-count-val').style.textShadow = '0 0 10px rgba(255, 0, 68, 0.9)';
+
+            const lenStatus = document.getElementById('bond-len-status');
+            lenStatus.textContent = 'KISA';
+            lenStatus.style.color = '#00ffcc';
+
+            const strengthStatus = document.getElementById('bond-strength-status');
+            strengthStatus.textContent = 'ÇOK YÜKSEK';
+            strengthStatus.style.color = '#ff0044';
+            strengthStatus.style.textShadow = '0 0 10px rgba(255, 0, 68, 0.9)';
+
+            const distVal = document.getElementById('distance-val-text');
+            distVal.textContent = '120 pm';
+            distVal.style.color = '#ff0044';
+
+            document.getElementById('info-panel').style.borderColor = 'rgba(255, 0, 68, 0.6)';
+            document.getElementById('energy-gauge-circle').style.stroke = '#ff0044';
+        });
+
+        // Seviye 3 Bitişi ve Seslandirme3 Dinleme Beklemesi
+        tl.call(() => {
+            waitForAudioToEnd('seviye3', tl);
+        });
+
+
+        // 4. SAHNE: BAĞ KIRILMA DİZİSİ (SEVİYE 4)
+        tl.call(() => {
+            playAudio('seviye4');
+        });
+
+        tl.to(['#main-header-bar', '#gauge-left', '#gauge-right', '#footer-bar'], {
+            duration: 1.0,
+            opacity: 0,
+            y: -30,
+            ease: 'power2.in'
+        });
+
+        tl.to(stage1to3Group.scale, {
+            duration: 1.2,
+            x: 0.001,
+            y: 0.001,
+            z: 0.001,
+            ease: 'power2.in'
+        }, "<");
+
+        tl.to('#stage4-split', {
+            duration: 1.0,
+            opacity: 1,
+            ease: 'power2.out'
+        });
+
+        // Sol Sütun (Tekli Bağ)
+        tl.to('#stage4-left-title', { duration: 0.8, opacity: 1, y: 0, ease: 'back.out(1.5)' });
+        tl.to(leftColGroup.scale, { duration: 1.2, x: 0.46, y: 0.46, z: 0.46, ease: 'back.out(1.4)' }, "<");
+
+        tl.to(hammerPivot.scale, { duration: 0.4, x: 1.0, y: 1.0, z: 1.0, ease: 'back.out(1.5)' });
+        tl.to(hammerPivot.rotation, { duration: 0.3, z: -1.65, ease: 'power1.out' });
+        tl.to(hammerPivot.rotation, { duration: 0.25, z: 0.0, ease: 'power3.in' });
+
+        tl.call(() => {
+            sparkMat.opacity = 1;
+            gsap.to(sparkSprite.scale, { duration: 0.3, x: 3.2, y: 3.2, ease: 'power2.out' });
+            gsap.to(sparkMat, { duration: 0.25, opacity: 0, ease: 'power2.in', delay: 0.04 });
+
+            debrisPieces.forEach((deb) => {
+                deb.visible = true;
+                deb.material.opacity = 1;
+                deb.position.set(0, 0, 0);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.8 + Math.random() * 1.6;
+                gsap.to(deb.position, {
+                    x: Math.cos(angle) * speed,
+                    y: (Math.sin(angle) * speed * 0.8) - 0.3,
+                    z: (Math.random() - 0.5) * 1.2,
+                    duration: 0.8 + Math.random() * 0.4,
+                    ease: 'power2.out'
+                });
+                gsap.to(deb.rotation, { x: Math.random() * 8, y: Math.random() * 8, duration: 0.8 });
+                gsap.to(deb.material, { opacity: 0, duration: 0.4, delay: 0.4, ease: 'power1.in', onComplete: () => { deb.visible = false; } });
+            });
+        });
+
+        tl.to(hammerPivot.rotation, { duration: 0.25, z: -0.35, ease: 'power2.out' });
+        tl.to(hammerPivot.scale, { duration: 0.3, x: 0.001, y: 0.001, z: 0.001, ease: 'power2.in' });
+
+        tl.to(leftSubGroup.position, { duration: 1.2, x: -0.75, ease: 'elastic.out(1, 0.65)' }, "<");
+        tl.to(rightSubGroup.position, { duration: 1.2, x: 0.75, ease: 'elastic.out(1, 0.65)' }, "<");
+        tl.to([bondHalfLeft.scale, bondHalfRight.scale], { duration: 0.4, y: 0.8, z: 0.8, ease: 'power1.out' }, "<");
+
+        // Orta Sütun (İkili Bağ)
+        tl.to('#stage4-center-title', { duration: 0.6, opacity: 1, y: 0, ease: 'back.out(1.5)' });
+        tl.to(centerColGroup.scale, { duration: 0.8, x: 0.46, y: 0.46, z: 0.46, ease: 'back.out(1.4)' }, "<");
+
+        tl.to(fireHammerPivot.scale, { duration: 0.35, x: 1.0, y: 1.0, z: 1.0, ease: 'back.out(1.5)' });
+        tl.to(fireHammerPivot.rotation, { duration: 0.30, z: -1.75, ease: 'power1.out' });
+        tl.to(fireHammerPivot.rotation, { duration: 0.18, z: 0.0, ease: 'power4.in' });
+
+        tl.call(() => {
+            fireSparkMat.opacity = 1;
+            gsap.to(fireSparkSprite.scale, { duration: 0.30, x: 4.2, y: 4.2, ease: 'power2.out' });
+            gsap.to(fireSparkMat, { duration: 0.22, opacity: 0, ease: 'power2.in', delay: 0.04 });
+
+            fireDebrisPieces.forEach((deb) => {
+                deb.visible = true;
+                deb.material.opacity = 1;
+                deb.position.set(0, 0.85, 0);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.0 + Math.random() * 2.2;
+                gsap.to(deb.position, {
+                    x: Math.cos(angle) * speed,
+                    y: 0.85 + (Math.sin(angle) * speed * 0.7),
+                    z: (Math.random() - 0.5) * 1.5,
+                    duration: 0.7 + Math.random() * 0.3,
+                    ease: 'power2.out'
+                });
+                gsap.to(deb.rotation, { x: Math.random() * 10, y: Math.random() * 10, duration: 0.7 });
+                gsap.to(deb.material, { opacity: 0, duration: 0.35, delay: 0.35, ease: 'power1.in', onComplete: () => { deb.visible = false; } });
+            });
+        });
+
+        tl.to(fireHammerPivot.rotation, { duration: 0.25, z: -0.45, ease: 'power2.out' });
+        tl.to(fireHammerPivot.scale, { duration: 0.25, x: 0.001, y: 0.001, z: 0.001, ease: 'power2.in' });
+
+        tl.to(doubleLeftGroup.position, { duration: 1.0, x: -0.85, ease: 'elastic.out(1, 0.65)' }, "<");
+        tl.to(doubleRightGroup.position, { duration: 1.0, x: 0.85, ease: 'elastic.out(1, 0.65)' }, "<");
+        tl.to([doublePiTopLeftMesh.scale, doublePiTopRightMesh.scale], { duration: 0.30, y: 0.70, z: 0.70, ease: 'power1.out' }, "<");
+
+        // Sağ Sütun (Üçlü Bağ)
+        tl.to('#stage4-right-title', { duration: 0.6, opacity: 1, y: 0, ease: 'back.out(1.5)' });
+        tl.to(rightColGroup.scale, { duration: 0.8, x: 0.64, y: 0.64, z: 0.64, ease: 'back.out(1.4)' }, "<");
+
+        tl.call(() => { sparkEmitterGroup.visible = true; });
+        tl.to(giantSledgePivot.scale, { duration: 0.35, x: 1.0, y: 1.0, z: 1.0, ease: 'back.out(1.5)' });
+
+        // 1. Darbe
+        tl.to(giantSledgePivot.rotation, { duration: 0.30, z: -1.85, ease: 'power1.out' });
+        tl.to(giantSledgePivot.rotation, { duration: 0.15, z: 0.0, ease: 'power4.in' });
+
+        tl.call(() => {
+            tripleSparkMat.opacity = 1;
+            gsap.to(tripleSparkSprite.scale, { duration: 0.28, x: 7.5, y: 7.5, ease: 'power2.out' });
+            gsap.to(tripleSparkMat, { duration: 0.20, opacity: 0, ease: 'power2.in', delay: 0.04 });
+
+            hotWhiteSparkMat.opacity = 1;
+            gsap.to(hotWhiteSparkSprite.scale, { duration: 0.20, x: 4.2, y: 4.2, ease: 'power2.out' });
+            gsap.to(hotWhiteSparkMat, { duration: 0.16, opacity: 0, ease: 'power2.in', delay: 0.03 });
+        });
+
+        tl.to(rightColGroup.position, { duration: 0.05, y: bondCenterY - 0.32, x: rightColCenterX + 0.08, yoyo: true, repeat: 3, ease: 'sine.inOut' });
+        tl.to(giantSledgePivot.rotation, { duration: 0.22, z: -0.75, ease: 'power2.out' });
+
+        // 2. Darbe
+        tl.to(giantSledgePivot.rotation, { duration: 0.30, z: -2.05, ease: 'power1.out' });
+        tl.to(giantSledgePivot.rotation, { duration: 0.15, z: 0.0, ease: 'power4.in' });
+
+        tl.call(() => {
+            tripleSparkMat.opacity = 1;
+            gsap.to(tripleSparkSprite.scale, { duration: 0.32, x: 9.5, y: 9.5, ease: 'power2.out' });
+            gsap.to(tripleSparkMat, { duration: 0.25, opacity: 0, ease: 'power2.in', delay: 0.05 });
+
+            hotWhiteSparkMat.opacity = 1;
+            gsap.to(hotWhiteSparkSprite.scale, { duration: 0.22, x: 5.5, y: 5.5, ease: 'power2.out' });
+            gsap.to(hotWhiteSparkMat, { duration: 0.18, opacity: 0, ease: 'power2.in', delay: 0.04 });
+
+            for (let i = 0; i < 40; i++) {
+                const deb = tripleDebrisPieces[i];
+                deb.visible = true;
+                deb.material.opacity = 1;
+                deb.position.set(0, 1.0, 0);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.6 + Math.random() * 3.2;
+                gsap.to(deb.position, {
+                    x: Math.cos(angle) * speed,
+                    y: 1.0 + (Math.sin(angle) * speed * 0.9),
+                    z: (Math.random() - 0.5) * 2.5,
+                    duration: 0.75 + Math.random() * 0.35,
+                    ease: 'power2.out'
+                });
+                gsap.to(deb.rotation, { x: Math.random() * 14, y: Math.random() * 14, duration: 0.75 });
+                gsap.to(deb.material, { opacity: 0, duration: 0.35, delay: 0.35, ease: 'power1.in', onComplete: () => { deb.visible = false; } });
+            }
+        });
+
+        tl.to([tripPi2TopLeft.scale, tripPi2TopRight.scale, tripPi2BtmLeft.scale, tripPi2BtmRight.scale], {
+            duration: 0.20,
+            x: 0.001,
+            y: 0.001,
+            z: 0.001,
+            ease: 'power4.in'
+        });
+        tl.to([stage3PiMat2], { duration: 0.15, opacity: 0, ease: 'power3.in' }, "<");
+
+        tl.to(giantSledgePivot.rotation, { duration: 0.24, z: -0.90, ease: 'power2.out' });
+
+        // 3. Darbe
+        tl.to(giantSledgePivot.rotation, { duration: 0.38, z: -2.35, ease: 'power2.out' });
+        tl.to(giantSledgePivot.rotation, { duration: 0.17, z: 0.0, ease: 'power4.in' });
+
+        tl.call(() => {
+            tripleSparkMat.opacity = 1;
+            gsap.to(tripleSparkSprite.scale, { duration: 0.40, x: 13.0, y: 13.0, ease: 'power2.out' });
+            gsap.to(tripleSparkMat, { duration: 0.30, opacity: 0, ease: 'power2.in', delay: 0.06 });
+
+            hotWhiteSparkMat.opacity = 1;
+            gsap.to(hotWhiteSparkSprite.scale, { duration: 0.25, x: 7.5, y: 7.5, ease: 'power2.out' });
+            gsap.to(hotWhiteSparkMat, { duration: 0.20, opacity: 0, ease: 'power2.in', delay: 0.05 });
+
+            for (let i = 40; i < tripleDebrisPieces.length; i++) {
+                const deb = tripleDebrisPieces[i];
+                deb.visible = true;
+                deb.material.opacity = 1;
+                deb.position.set(0, 0, 0);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2.0 + Math.random() * 3.8;
+                gsap.to(deb.position, {
+                    x: Math.cos(angle) * speed,
+                    y: (Math.sin(angle) * speed * 0.85),
+                    z: (Math.random() - 0.5) * 2.8,
+                    duration: 0.95 + Math.random() * 0.35,
+                    ease: 'power2.out'
+                });
+                gsap.to(deb.rotation, { x: Math.random() * 16, y: Math.random() * 16, duration: 0.95 });
+                gsap.to(deb.material, { opacity: 0, duration: 0.45, delay: 0.45, ease: 'power1.in', onComplete: () => { deb.visible = false; } });
+            }
+        });
+
+        tl.to(giantSledgePivot.rotation, { duration: 0.30, z: -1.15, ease: 'power2.out' });
+        tl.to(giantSledgePivot.scale, {
+            duration: 0.30,
+            x: 0.001,
+            y: 0.001,
+            z: 0.001,
+            ease: 'power2.in',
+            onComplete: () => { sparkEmitterGroup.visible = false; }
+        });
+
+        tl.to([tripPi1TopLeft.scale, tripPi1TopRight.scale, tripPi1BtmLeft.scale, tripPi1BtmRight.scale], {
+            duration: 0.18,
+            x: 0.001,
+            y: 0.001,
+            z: 0.001,
+            ease: 'power4.in'
+        }, "<");
+
+        tl.to([tripleSigmaLeft.scale, tripleSigmaRight.scale], {
+            duration: 0.25,
+            y: 0.6,
+            z: 0.6,
+            ease: 'power2.out'
+        });
+
+        tl.to(tripleLeftGroup.position, {
+            duration: 1.1,
+            x: -1.25,
+            ease: 'elastic.out(1, 0.60)'
+        });
+
+        tl.to(tripleRightGroup.position, {
+            duration: 1.1,
+            x: 1.25,
+            ease: 'elastic.out(1, 0.60)'
+        }, "<");
+
+        // Seviye 4 Bitişi ve Seslandirme4 Dinleme Beklemesi
+        tl.call(() => {
+            waitForAudioToEnd('seviye4', tl);
+        });
+
+
+        // 5. SAHNE: SKOR TABLOSU (SEVİYE 5)
+        tl.call(() => {
+            playAudio('seviye5');
+        });
+
+        tl.to(['#stage4-split'], { duration: 0.8, opacity: 0, ease: 'power2.in' });
+        tl.to(stage4Group.scale, { duration: 0.8, x: 0.001, y: 0.001, z: 0.001, ease: 'power2.in' }, "<");
+
+        tl.call(() => {
+            const s5 = document.getElementById('stage5-container');
+            s5.style.display = 'flex';
+        });
+
+        tl.to('#stage5-container', { duration: 0.5, opacity: 1, ease: 'power2.out' });
+
+        tl.to('#stage5-title', {
+            duration: 0.8,
+            opacity: 1,
+            y: 0,
+            ease: 'back.out(1.5)'
+        });
+
+        tl.to('#scoreboard-panel', {
+            duration: 0.8,
+            opacity: 1,
+            scale: 1,
+            y: 0,
+            ease: 'back.out(1.3)'
+        });
+
+        tl.to('#row-single', {
+            duration: 0.6,
+            opacity: 1,
+            x: 0,
+            ease: 'power2.out'
+        });
+
+        tl.to('#row-double', {
+            duration: 0.6,
+            opacity: 1,
+            x: 0,
+            ease: 'power2.out'
+        });
+
+        tl.to('#row-triple', {
+            duration: 0.6,
+            opacity: 1,
+            x: 0,
+            ease: 'power2.out'
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (sparkEmitterGroup.visible && giantSledgePivot.scale.x > 0.1) {
+                const positions = hammerSparkGeo.attributes.position.array;
+                for (let i = 0; i < hammerSparkCount * 3; i += 3) {
+                    positions[i + 1] += (Math.random() - 0.5) * 0.09;
+                    positions[i] += (Math.random() - 0.5) * 0.09;
+                }
+                hammerSparkGeo.attributes.position.needsUpdate = true;
+            }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
